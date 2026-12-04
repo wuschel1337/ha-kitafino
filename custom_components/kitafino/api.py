@@ -40,6 +40,15 @@ class KitafinoSessionError(KitafinoError):
     """Login klappt, aber die Sitzung wird nicht gehalten (kein Passwortproblem)."""
 
 
+def new_cookie_jar() -> aiohttp.CookieJar:
+    """Cookie-Jar wie ein Browser: Werte unverändert zurücksenden.
+
+    aiohttp setzt Cookie-Werte sonst in Anführungszeichen (quote_cookie=True);
+    ein PHP-Server erkennt so veränderte Werte unter Umständen nicht wieder.
+    """
+    return aiohttp.CookieJar(quote_cookie=False)
+
+
 class KitafinoClient:
     """Eine Kitafino-Session (ein Login = ein Kind).
 
@@ -84,6 +93,13 @@ class KitafinoClient:
                 return text, str(resp.url)
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
             raise KitafinoConnectionError(f"Kitafino nicht erreichbar: {err}") from err
+
+    @property
+    def cookie_info(self) -> list[str]:
+        """Namen und Domains der gespeicherten Cookies (ohne Werte) für die Diagnose."""
+        return sorted(
+            f"{c.key}@{c['domain'] or '(host)'}{c['path'] or ''}" for c in self._session.cookie_jar
+        )
 
     def _remember_page(self, html: str, final_url: str) -> None:
         """Adresse merken, unter der die Bestellseite wirklich ausgeliefert wurde."""
