@@ -84,7 +84,8 @@
           "auth_error": "Anmeldung abgelehnt",
           "captcha": "Captcha",
           "connection_error": "Nicht erreichbar",
-          "parse_error": "Seite nicht lesbar"
+          "parse_error": "Seite nicht lesbar",
+          "session_error": "Sitzung nicht gehalten"
         }
       }
     },
