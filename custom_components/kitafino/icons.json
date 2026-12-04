@@ -1,0 +1,69 @@
+{
+  "entity": {
+    "sensor": {
+      "balance": {
+        "default": "mdi:wallet"
+      },
+      "meal_today": {
+        "default": "mdi:silverware-fork-knife"
+      },
+      "meal_next": {
+        "default": "mdi:food-takeout-box-outline"
+      },
+      "open_days": {
+        "default": "mdi:calendar-alert"
+      },
+      "next_order_deadline": {
+        "default": "mdi:clock-alert-outline"
+      },
+      "next_cancel_deadline": {
+        "default": "mdi:cancel"
+      },
+      "week_ordered": {
+        "default": "mdi:calendar-week"
+      },
+      "last_update": {
+        "default": "mdi:update"
+      },
+      "status": {
+        "default": "mdi:heart-pulse"
+      }
+    },
+    "binary_sensor": {
+      "ordered_today": {
+        "default": "mdi:food-off",
+        "state": {
+          "on": "mdi:food"
+        }
+      },
+      "ordered_next": {
+        "default": "mdi:food-off-outline",
+        "state": {
+          "on": "mdi:food-outline"
+        }
+      },
+      "low_balance": {
+        "default": "mdi:wallet-outline",
+        "state": {
+          "on": "mdi:wallet-plus"
+        }
+      },
+      "deadline_soon": {
+        "default": "mdi:clock-check-outline",
+        "state": {
+          "on": "mdi:clock-alert"
+        }
+      }
+    },
+    "calendar": {
+      "calendar": {
+        "default": "mdi:calendar-month"
+      }
+    },
+    "button": {
+      "refresh": {
+        "default": "mdi:refresh"
+      }
+    }
+  }
+}
