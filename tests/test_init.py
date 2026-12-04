@@ -218,5 +218,17 @@ async def test_next_week_failure_keeps_current_week(
     status = hass.states.get("sensor.kitafino_kind_status")
     assert status.state == "ok"
     assert "Sitzung" in status.attributes["folgewoche_fehler"]
+
+    # Nächster Abruf: Folgewoche wird NICHT sofort erneut versucht (nur ein Login)
+    coordinator = entry.runtime_data
+    before = coordinator.client.login_count
+    freezer.tick(45 * 60)
+    with aioresponses() as m:
+        m.get(re.compile(r".*action=bestellen.*"), body=load("login.html"), repeat=True)
+        m.get(LOGIN_PAGE_URL, body=load("login.html"), repeat=True)
+        m.post(DO_LOGIN_URL, body=load("week.html"), repeat=True)
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+    assert coordinator.client.login_count == before + 1
     assert hass.states.get("sensor.kitafino_kind_essen_heute").state == "Nicht bestellt"
     assert not [f for f in hass.config_entries.flow.async_progress() if f["context"]["source"] == "reauth"]
