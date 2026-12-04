@@ -78,6 +78,13 @@ class KitafinoClient:
             "Accept-Language": "de-DE,de;q=0.9",
             **kwargs.pop("headers", {}),
         }
+        # Kitafino setzt PHPSESSID mehrfach (Login-Host, ganze Domain, Bestell-Host).
+        # aiohttp sendet pro Name nur einen Wert – den Cookie des angefragten Hosts
+        # ausdrücklich vorziehen, sonst geht die falsche Sitzung mit.
+        host = urlparse(url).hostname
+        own = {c.key: c.value for c in self._session.cookie_jar if c["domain"] == host}
+        if own:
+            kwargs["cookies"] = own
         self.request_count += 1
         try:
             async with self._session.request(
