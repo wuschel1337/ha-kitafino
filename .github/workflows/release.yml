@@ -1,0 +1,45 @@
+name: Release
+
+# Legt bei jeder neuen Version in manifest.json automatisch Tag + Release an.
+# Versionsschema: JJJJ.MM.N (z. B. 2026.12.1). Release-Text kommt aus CHANGELOG.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - custom_components/kitafino/manifest.json
+      - CHANGELOG.md
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version lesen
+        id: v
+        run: echo "version=$(jq -r .version custom_components/kitafino/manifest.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Release-Text aus CHANGELOG.md
+        run: |
+          awk -v v="${{ steps.v.outputs.version }}" '
+            $0 ~ "^## " v "( |$)" {f=1; next}
+            /^## / && f {exit}
+            f {print}
+          ' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Version ${{ steps.v.outputs.version }}" > notes.md
+
+      - name: Release anlegen (nur wenn es die Version noch nicht gibt)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ steps.v.outputs.version }}"
+          if gh release view "$v" >/dev/null 2>&1; then
+            echo "Release $v existiert schon – nichts zu tun."
+          else
+            gh release create "$v" --title "$v" --notes-file notes.md --target "$GITHUB_SHA"
+          fi
