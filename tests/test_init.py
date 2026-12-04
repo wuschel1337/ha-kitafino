@@ -25,7 +25,7 @@ from custom_components.kitafino.const import (
 from .conftest import load
 
 NOW = "2026-12-08 07:00:00+01:00"  # Dienstag
-NEXT = re.compile(re.escape(DEFAULT_APP_URL) + r"\?action=bestellen&kw_ts=1797238800")
+NEXT = re.compile(r"https://[a-z.]*kitafino\.de/sys_k2/index\.php\?action=bestellen&kw_ts=1797238800")
 CURRENT = DEFAULT_APP_URL + "?action=bestellen"
 
 
@@ -152,7 +152,71 @@ async def test_wrong_password_triggers_reauth_without_retry(
     with aioresponses() as m:
         m.get(CURRENT, body=load("login.html"))
         mock_login(m, ok=False)
-        assert not await hass.config_entries.async_setup(entry.entry_id)
+        await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+    assert entry.runtime_data.client.login_count == 1  # genau ein Versuch
     flows = hass.config_entries.flow.async_progress()
     assert any(f["context"]["source"] == "reauth" for f in flows)
+
+
+async def test_portal_host_from_login_and_no_reauth(
+    hass: HomeAssistant, entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Bestellseite liegt nicht unter der Standardadresse: die Seite nach dem Login zählt."""
+    freezer.move_to(NOW)
+    entry.add_to_hass(hass)
+    with aioresponses() as m:
+        m.get(CURRENT, body=load("login.html"), repeat=True)  # Standardadresse kennt die Session nie
+        mock_login(m)  # Login liefert direkt die Bestellwoche (auth-Host)
+        m.get(NEXT, body=load("week_next.html"))
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        requested = [str(k[1]) for k in m.requests]
+
+    assert hass.states.get("sensor.kitafino_kind_guthaben").state == "8.4"
+    assert hass.states.get("sensor.kitafino_kind_status").state == "ok"
+    assert entry.runtime_data.client.login_count == 1
+    # Folgewoche wurde auf dem Host der echten Bestellseite geholt
+    assert any("auth.kitafino.de" in u and "kw_ts=1797238800" in u for u in requested)
+    assert not [f for f in hass.config_entries.flow.async_progress() if f["context"]["source"] == "reauth"]
+
+
+async def test_session_not_kept_is_no_password_error(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """Login klappt, Sitzung hält nicht: kein Reauth-Dialog, Status zeigt es."""
+    entry.add_to_hass(hass)
+    landing = '<html><ul><li id="joy2"><a>Muster, Kind</a></li></ul></html>'  # ohne Bestellwoche
+    with aioresponses() as m:
+        m.get(re.compile(r".*action=bestellen.*"), body=load("login.html"), repeat=True)
+        m.get(LOGIN_PAGE_URL, body=load("login.html"), repeat=True)
+        m.post(DO_LOGIN_URL, body=landing, repeat=True)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        logins = entry.runtime_data.client.login_count
+
+    # Kein Setup-Retry-Sturm: Integration läuft, nächster Versuch erst im Abrufintervall
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+    assert logins == 1
+    assert hass.states.get("sensor.kitafino_kind_status").state == "session_error"
+    assert not [f for f in hass.config_entries.flow.async_progress() if f["context"]["source"] == "reauth"]
+
+
+async def test_next_week_failure_keeps_current_week(
+    hass: HomeAssistant, entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Folgewoche scheitert an der Sitzung: aktuelle Woche bleibt, Fehler steht am Status."""
+    freezer.move_to(NOW)
+    entry.add_to_hass(hass)
+    with aioresponses() as m:
+        m.get(re.compile(r".*action=bestellen.*"), body=load("login.html"), repeat=True)
+        m.get(LOGIN_PAGE_URL, body=load("login.html"), repeat=True)
+        m.post(DO_LOGIN_URL, body=load("week.html"), repeat=True)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    status = hass.states.get("sensor.kitafino_kind_status")
+    assert status.state == "ok"
+    assert "Sitzung" in status.attributes["folgewoche_fehler"]
+    assert hass.states.get("sensor.kitafino_kind_essen_heute").state == "Nicht bestellt"
+    assert not [f for f in hass.config_entries.flow.async_progress() if f["context"]["source"] == "reauth"]
