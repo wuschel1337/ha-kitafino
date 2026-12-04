@@ -1,0 +1,121 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Kitafino",
+        "description": "Credentials of the Kitafino parent portal (one login per child). The integration is read-only – it never orders or cancels.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Kitafino",
+        "description": "Kitafino rejected the login for {username}. Please enter the current password. No further login attempts are made until then.",
+        "data": {
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Change credentials",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid username or password.",
+      "cannot_connect": "Cannot reach Kitafino.",
+      "captcha": "Kitafino requires a captcha. Please log in once in a browser and try again later.",
+      "unknown": "Unexpected error, see log."
+    },
+    "abort": {
+      "already_configured": "This Kitafino account is already configured.",
+      "reauth_successful": "Re-authentication successful.",
+      "reconfigure_successful": "Credentials saved."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kitafino options",
+        "description": "Fewer requests are gentler on the account. 45 minutes usually keep the Kitafino session alive so few new logins are needed.",
+        "data": {
+          "scan_interval": "Polling interval current week",
+          "next_week_hours": "Fetch next week every",
+          "low_balance": "Low balance threshold",
+          "deadline_hours": "Order deadline warning lead time"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "balance": {
+        "name": "Balance"
+      },
+      "meal_today": {
+        "name": "Meal today"
+      },
+      "meal_next": {
+        "name": "Next meal day"
+      },
+      "open_days": {
+        "name": "Open order days"
+      },
+      "next_order_deadline": {
+        "name": "Next order deadline"
+      },
+      "next_cancel_deadline": {
+        "name": "Next cancel deadline"
+      },
+      "week_ordered": {
+        "name": "Ordered days this week"
+      },
+      "last_update": {
+        "name": "Last update"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "cached": "Cached",
+          "auth_error": "Login rejected",
+          "captcha": "Captcha",
+          "connection_error": "Unreachable",
+          "parse_error": "Page not readable"
+        }
+      }
+    },
+    "binary_sensor": {
+      "ordered_today": {
+        "name": "Ordered today"
+      },
+      "ordered_next": {
+        "name": "Next meal day ordered"
+      },
+      "low_balance": {
+        "name": "Low balance"
+      },
+      "deadline_soon": {
+        "name": "Order deadline approaching"
+      }
+    },
+    "calendar": {
+      "calendar": {
+        "name": "Meal plan"
+      }
+    },
+    "button": {
+      "refresh": {
+        "name": "Refresh now"
+      }
+    }
+  },
+  "exceptions": {
+    "refresh_cooldown": {
+      "message": "Please wait {seconds} s – manual refresh is limited to once every 5 minutes."
+    }
+  }
+}
