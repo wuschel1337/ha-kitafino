@@ -110,3 +110,47 @@ async def test_cookie_jar_sends_values_unquoted():
     # aiohttp-Standard verändert den Wert, unser Jar sendet ihn wie ein Browser
     assert standard.filter_cookies(url)["token"].coded_value != "a/b+c=="
     assert ours.filter_cookies(url)["token"].coded_value == "a/b+c=="
+
+
+async def test_host_cookie_wins_over_domain_cookie():
+    """Gleichnamige PHPSESSID für Domain und Host: der Host-Cookie wird gesendet."""
+    from http.cookies import SimpleCookie
+    from unittest.mock import MagicMock
+
+    from yarl import URL
+
+    from custom_components.kitafino.api import KitafinoClient, new_cookie_jar
+
+    jar = new_cookie_jar()
+    domain_cookie = SimpleCookie()
+    domain_cookie.load("PHPSESSID=login; Domain=kitafino.de; Path=/")
+    jar.update_cookies(domain_cookie, URL("https://auth.kitafino.de/"))
+    host_cookie = SimpleCookie()
+    host_cookie.load("PHPSESSID=bestellung; Path=/")
+    jar.update_cookies(host_cookie, URL("https://user.kitafino.de/"))
+
+    session = MagicMock()
+    session.cookie_jar = jar
+    sent = {}
+
+    class _Resp:
+        status = 200
+        url = URL("https://user.kitafino.de/sys_k2/index.php")
+
+        async def text(self, errors=None):
+            return "<html></html>"
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+    def _request(method, url, **kwargs):
+        sent.update(kwargs.get("cookies") or {})
+        return _Resp()
+
+    session.request = _request
+    client = KitafinoClient(session, "u", "p")
+    await client._request("GET", "https://user.kitafino.de/sys_k2/index.php?action=bestellen")
+    assert sent == {"PHPSESSID": "bestellung"}
