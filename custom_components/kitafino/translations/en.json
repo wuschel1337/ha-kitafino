@@ -84,7 +84,8 @@
           "auth_error": "Login rejected",
           "captcha": "Captcha",
           "connection_error": "Unreachable",
-          "parse_error": "Page not readable"
+          "parse_error": "Page not readable",
+          "session_error": "Session not kept"
         }
       }
     },
