@@ -88,3 +88,25 @@ def test_real_pages():
         for day in page["days"]:
             for meal in day["meals"]:
                 assert meal["name"] and "€" not in meal["name"] and "BESTELLT" not in meal["name"]
+
+
+async def test_cookie_jar_sends_values_unquoted():
+    from http.cookies import SimpleCookie
+
+    import aiohttp
+    from yarl import URL
+
+    from custom_components.kitafino.api import new_cookie_jar
+
+    url = URL("https://user.kitafino.de/sys_k2/index.php")
+    cookie = SimpleCookie()
+    cookie.load("token=a/b+c==; Path=/")
+
+    standard = aiohttp.CookieJar()
+    standard.update_cookies(cookie, url)
+    ours = new_cookie_jar()
+    ours.update_cookies(cookie, url)
+
+    # aiohttp-Standard verändert den Wert, unser Jar sendet ihn wie ein Browser
+    assert standard.filter_cookies(url)["token"].coded_value != "a/b+c=="
+    assert ours.filter_cookies(url)["token"].coded_value == "a/b+c=="
