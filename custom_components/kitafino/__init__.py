@@ -5,14 +5,12 @@ from __future__ import annotations
 from datetime import timedelta
 import logging
 
-import aiohttp
-
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
 
-from .api import KitafinoClient
+from .api import KitafinoClient, new_cookie_jar
 from .coordinator import KitafinoConfigEntry, KitafinoCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,7 +26,7 @@ PLATFORMS: list[Platform] = [
 async def async_setup_entry(hass: HomeAssistant, entry: KitafinoConfigEntry) -> bool:
     # Eigene Session mit eigenem Cookie-Jar: Kitafino-Cookies landen nicht in
     # der gemeinsamen HA-Session.
-    session = async_create_clientsession(hass, cookie_jar=aiohttp.CookieJar())
+    session = async_create_clientsession(hass, cookie_jar=new_cookie_jar())
     client = KitafinoClient(session, entry.data[CONF_USERNAME], entry.data[CONF_PASSWORD])
     coordinator = KitafinoCoordinator(hass, entry, client)
 
