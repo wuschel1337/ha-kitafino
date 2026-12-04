@@ -38,7 +38,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: KitafinoConfigEntry) -> 
             hass, coordinator.async_refresh(), f"kitafino_refresh_{entry.entry_id}"
         )
     else:
-        await coordinator.async_config_entry_first_refresh()
+        # Kein ConfigEntryNotReady: HA würde sonst in kurzen Abständen neu
+        # versuchen und jedes Mal neu anmelden. Fehler zeigt der Status-Sensor,
+        # der nächste Versuch kommt im normalen Abrufintervall.
+        await coordinator.async_refresh()
 
     entry.runtime_data = coordinator
 
