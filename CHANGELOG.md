@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.4
+- Cookies werden unverändert zurückgesendet (wie im Browser). aiohttp setzt Cookie-Werte mit Sonderzeichen sonst in Anführungszeichen – vermutete Ursache dafür, dass Kitafino die Sitzung nicht hält.
+- Folgewoche: Nach einem Fehlversuch wird erst nach dem eingestellten Intervall erneut versucht, nicht bei jedem Abruf.
+- Status-Sensor: neues Attribut `cookies` (nur Namen und Domains, keine Werte) zur Diagnose.
+
 ## 2026.12.3
 - Fehlerbehebung: Die Bestellseite wird unter der Adresse abgerufen, die Kitafino nach dem Login tatsächlich liefert, statt unter einer fest angenommenen. Die Seite direkt nach dem Login wird als aktuelle Woche verwendet.
 - Fehlerbehebung: Hält Kitafino die Sitzung nicht, gilt das nicht mehr als falsches Passwort. Es öffnet sich kein Dialog zur erneuten Anmeldung; der Status-Sensor zeigt „Sitzung nicht gehalten“.
