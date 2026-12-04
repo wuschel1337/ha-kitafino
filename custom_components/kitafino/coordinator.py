@@ -19,6 +19,7 @@ from .api import (
     KitafinoClient,
     KitafinoConnectionError,
     KitafinoError,
+    KitafinoSessionError,
 )
 from .const import (
     CONF_NEXT_WEEK_HOURS,
@@ -33,6 +34,7 @@ from .const import (
     STATUS_CONNECTION,
     STATUS_OK,
     STATUS_PARSE,
+    STATUS_SESSION,
     STORAGE_VERSION,
 )
 from .model import merge_days
@@ -67,6 +69,7 @@ class KitafinoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.last_error: str | None = None
         self.last_success: datetime | None = None
         self.force_next_week = False
+        self.next_week_error: str | None = None
 
     # ------------------------------------------------------------------ Cache
 
@@ -96,6 +99,9 @@ class KitafinoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Kein automatischer Neuversuch -> Reauth-Dialog, Account wird nicht gesperrt
             self._fail(STATUS_AUTH, str(err))
             raise ConfigEntryAuthFailed(str(err)) from err
+        except KitafinoSessionError as err:
+            self._fail(STATUS_SESSION, str(err))
+            raise UpdateFailed(str(err)) from err
         except KitafinoConnectionError as err:
             self._fail(STATUS_CONNECTION, str(err))
             raise UpdateFailed(str(err)) from err
@@ -147,7 +153,12 @@ class KitafinoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     days = merge_days(days, nxt["days"], keep_from)
                     next_week_fetched = now.isoformat()
                     next_week_ts = target
-                except (KitafinoConnectionError, KitafinoParseError) as err:
+                    self.next_week_error = None
+                except KitafinoAuthError:
+                    raise
+                except (KitafinoError, KitafinoParseError) as err:
+                    # Aktuelle Woche ist da – Folgewoche beim nächsten Abruf erneut versuchen
+                    self.next_week_error = str(err)
                     _LOGGER.warning("Folgewoche konnte nicht gelesen werden: %s", err)
         self.force_next_week = False
 
