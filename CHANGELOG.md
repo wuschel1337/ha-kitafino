@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.2
+- Manifest: Kategorie für die Integrationsübersicht ergänzt (HACS-Prüfung).
+
 ## 2026.12.1
 - Erste Version: rein lesende Integration für das Kitafino-Elternportal.
 - Sensoren für Guthaben, Essen heute, nächster Essenstag, offene Bestelltage, nächste Bestell- und Stornofrist, bestellte Tage der Woche.
