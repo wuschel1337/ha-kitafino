@@ -1,0 +1,158 @@
+"""End-to-End: Config-Flow, Setup, Entitäten, Neustart aus dem Cache."""
+
+from __future__ import annotations
+
+import re
+from unittest.mock import patch
+
+from aioresponses import aioresponses
+from freezegun.api import FrozenDateTimeFactory
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from homeassistant import config_entries
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+
+from custom_components.kitafino.const import (
+    DEFAULT_APP_URL,
+    DO_LOGIN_URL,
+    DOMAIN,
+    LOGIN_PAGE_URL,
+)
+
+from .conftest import load
+
+NOW = "2026-12-08 07:00:00+01:00"  # Dienstag
+NEXT = re.compile(re.escape(DEFAULT_APP_URL) + r"\?action=bestellen&kw_ts=1797238800")
+CURRENT = DEFAULT_APP_URL + "?action=bestellen"
+
+
+def mock_login(m: aioresponses, ok: bool = True) -> None:
+    m.get(LOGIN_PAGE_URL, body=load("login.html"))
+    m.post(DO_LOGIN_URL, body=load("week.html") if ok else load("login.html"))
+
+
+@pytest.fixture
+def entry() -> MockConfigEntry:
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title="Kitafino Kind",
+        unique_id="00000-000",
+        data={CONF_USERNAME: "user", CONF_PASSWORD: "secret"},
+    )
+
+
+async def test_config_flow(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+
+    with aioresponses() as m:
+        mock_login(m, ok=False)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_USERNAME: "user", CONF_PASSWORD: "falsch"}
+        )
+    assert result["errors"] == {"base": "invalid_auth"}
+
+    with aioresponses() as m, patch(
+        "custom_components.kitafino.async_setup_entry", return_value=True
+    ):
+        mock_login(m)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_USERNAME: "user", CONF_PASSWORD: "secret"}
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Kitafino Kind"
+    assert result["result"].unique_id == "00000-000"
+
+
+async def test_setup_and_entities(
+    hass: HomeAssistant, entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(NOW)
+    entry.add_to_hass(hass)
+    with aioresponses() as m:
+        mock_login(m)  # Session neu -> erster GET liefert Login-Seite
+        m.get(CURRENT, body=load("login.html"))
+        m.get(CURRENT, body=load("week.html"))
+        m.get(NEXT, body=load("week_next.html"))
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    s = lambda e: hass.states.get(e)  # noqa: E731
+    assert s("sensor.kitafino_kind_guthaben").state == "8.4"
+    assert s("sensor.kitafino_kind_essen_heute").state == "Nicht bestellt"
+    assert s("sensor.kitafino_kind_nachster_essenstag").state == "Milchreis mit Kirschen"
+    assert s("sensor.kitafino_kind_offene_bestelltage").state == "1"
+    assert s("sensor.kitafino_kind_nachste_bestellfrist").state == "2026-12-10T07:30:00+00:00"
+    assert s("sensor.kitafino_kind_nachste_stornofrist").state == "2026-12-09T07:30:00+00:00"
+    week = s("sensor.kitafino_kind_bestellte_tage_woche")
+    assert week.state == "2"
+    assert week.attributes["kosten"] == 9.8
+    assert s("sensor.kitafino_kind_status").state == "ok"
+    assert s("binary_sensor.kitafino_kind_heute_bestellt").state == "off"
+    assert s("binary_sensor.kitafino_kind_nachster_essenstag_bestellt").state == "on"
+    assert s("binary_sensor.kitafino_kind_guthaben_niedrig").state == "on"
+    assert s("binary_sensor.kitafino_kind_bestellfrist_lauft_ab").state == "off"
+    cal = s("calendar.kitafino_kind_speiseplan")
+    assert cal.attributes["message"] == "Kein Essen bestellt"  # Dienstag
+    assert cal.state == "on"
+
+    # Folgewoche (Mo 14.12., bestellt) ist mit drin
+    coordinator = entry.runtime_data
+    assert "2026-12-14" in coordinator.data["days"]
+    assert coordinator.client.login_count == 1
+
+    # Zeit läuft: Do 10.12. 07:00 -> Frist Freitag (Do 08:30) läuft ab, ohne neue Abfrage
+    freezer.move_to("2026-12-10 07:00:00+01:00")
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+    assert s("binary_sensor.kitafino_kind_bestellfrist_lauft_ab").state == "on"
+    assert s("sensor.kitafino_kind_essen_heute").state == "Studientag – kein Essensangebot"
+
+
+async def test_restart_uses_cache_and_survives_outage(
+    hass: HomeAssistant, entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(NOW)
+    entry.add_to_hass(hass)
+    with aioresponses() as m:
+        mock_login(m)
+        m.get(CURRENT, body=load("login.html"))
+        m.get(CURRENT, body=load("week.html"))
+        m.get(NEXT, body=load("week_next.html"))
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        # Cache schreiben (delay_save)
+        freezer.tick(10)
+        await entry.runtime_data._store._async_handle_write_data()
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    # "Neustart" bei Kitafino-Ausfall: Werte kommen aus dem Cache, nichts wird unavailable
+    with aioresponses() as m:
+        m.get(re.compile(r".*kitafino\.de.*"), status=503, repeat=True)
+        m.post(re.compile(r".*kitafino\.de.*"), status=503, repeat=True)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.kitafino_kind_guthaben").state == "8.4"
+    assert hass.states.get("binary_sensor.kitafino_kind_heute_bestellt").state == "off"
+    assert hass.states.get("sensor.kitafino_kind_status").state == "connection_error"
+
+
+async def test_wrong_password_triggers_reauth_without_retry(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    entry.add_to_hass(hass)
+    with aioresponses() as m:
+        m.get(CURRENT, body=load("login.html"))
+        mock_login(m, ok=False)
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    flows = hass.config_entries.flow.async_progress()
+    assert any(f["context"]["source"] == "reauth" for f in flows)
