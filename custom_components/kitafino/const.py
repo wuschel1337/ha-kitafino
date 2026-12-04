@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "kitafino"
-VERSION: Final = "2026.12.2"
+VERSION: Final = "2026.12.3"
 
 AUTH_URL: Final = "https://auth.kitafino.de/sys_k2/index.php"
 LOGIN_PAGE_URL: Final = f"{AUTH_URL}?action=login"
@@ -46,6 +46,7 @@ STATUS_AUTH: Final = "auth_error"
 STATUS_CAPTCHA: Final = "captcha"
 STATUS_CONNECTION: Final = "connection_error"
 STATUS_PARSE: Final = "parse_error"
+STATUS_SESSION: Final = "session_error"
 STATUS_CACHED: Final = "cached"
 STATUS_OPTIONS: Final = [
     STATUS_OK,
@@ -54,4 +55,5 @@ STATUS_OPTIONS: Final = [
     STATUS_CAPTCHA,
     STATUS_CONNECTION,
     STATUS_PARSE,
+    STATUS_SESSION,
 ]
