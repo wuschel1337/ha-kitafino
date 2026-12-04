@@ -1,0 +1,121 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kitafino verbinden",
+        "description": "Zugangsdaten des Kitafino-Elternportals (ein Login pro Kind). Die Integration liest nur – sie bestellt und storniert nie.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Kitafino neu anmelden",
+        "description": "Kitafino hat die Anmeldung für {username} abgelehnt. Bitte das aktuelle Passwort eingeben. Bis dahin werden keine weiteren Anmeldeversuche gemacht.",
+        "data": {
+          "password": "Passwort"
+        }
+      },
+      "reconfigure": {
+        "title": "Zugangsdaten ändern",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Benutzername oder Passwort falsch.",
+      "cannot_connect": "Kitafino ist nicht erreichbar.",
+      "captcha": "Kitafino verlangt ein Captcha. Bitte einmal im Browser anmelden und später erneut versuchen.",
+      "unknown": "Unerwarteter Fehler, siehe Log."
+    },
+    "abort": {
+      "already_configured": "Dieses Kitafino-Konto ist bereits eingerichtet.",
+      "reauth_successful": "Anmeldung erneuert.",
+      "reconfigure_successful": "Zugangsdaten gespeichert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kitafino-Optionen",
+        "description": "Weniger Abfragen schonen den Account. 45 Minuten halten die Kitafino-Session meist offen, sodass kaum neue Logins nötig sind.",
+        "data": {
+          "scan_interval": "Abrufintervall aktuelle Woche",
+          "next_week_hours": "Folgewoche abrufen alle",
+          "low_balance": "Warnschwelle Guthaben",
+          "deadline_hours": "Vorlauf Bestellfrist-Warnung"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "balance": {
+        "name": "Guthaben"
+      },
+      "meal_today": {
+        "name": "Essen heute"
+      },
+      "meal_next": {
+        "name": "Nächster Essenstag"
+      },
+      "open_days": {
+        "name": "Offene Bestelltage"
+      },
+      "next_order_deadline": {
+        "name": "Nächste Bestellfrist"
+      },
+      "next_cancel_deadline": {
+        "name": "Nächste Stornofrist"
+      },
+      "week_ordered": {
+        "name": "Bestellte Tage Woche"
+      },
+      "last_update": {
+        "name": "Letzte Aktualisierung"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "cached": "Gespeicherter Stand",
+          "auth_error": "Anmeldung abgelehnt",
+          "captcha": "Captcha",
+          "connection_error": "Nicht erreichbar",
+          "parse_error": "Seite nicht lesbar"
+        }
+      }
+    },
+    "binary_sensor": {
+      "ordered_today": {
+        "name": "Heute bestellt"
+      },
+      "ordered_next": {
+        "name": "Nächster Essenstag bestellt"
+      },
+      "low_balance": {
+        "name": "Guthaben niedrig"
+      },
+      "deadline_soon": {
+        "name": "Bestellfrist läuft ab"
+      }
+    },
+    "calendar": {
+      "calendar": {
+        "name": "Speiseplan"
+      }
+    },
+    "button": {
+      "refresh": {
+        "name": "Jetzt aktualisieren"
+      }
+    }
+  },
+  "exceptions": {
+    "refresh_cooldown": {
+      "message": "Bitte noch {seconds} s warten – manuelles Aktualisieren ist höchstens alle 5 Minuten möglich."
+    }
+  }
+}
