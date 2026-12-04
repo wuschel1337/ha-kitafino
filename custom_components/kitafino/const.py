@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "kitafino"
-VERSION: Final = "2026.12.3"
+VERSION: Final = "2026.12.4"
 
 AUTH_URL: Final = "https://auth.kitafino.de/sys_k2/index.php"
 LOGIN_PAGE_URL: Final = f"{AUTH_URL}?action=login"
