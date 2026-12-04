@@ -145,7 +145,9 @@ def _status_attr(c, data, now):
         "letzter_fehler": c.last_error,
         "datenstand": data.get("fetched_at"),
         "folgewoche_gelesen": data.get("next_week_fetched_at"),
+        "folgewoche_fehler": c.next_week_error,
         "verfuegbare_wochen": [w["label"] for w in data.get("weeks", [])],
+        "portal_host": c.client.portal_host,
         "logins_seit_start": c.client.login_count,
         "anfragen_seit_start": c.client.request_count,
     }
