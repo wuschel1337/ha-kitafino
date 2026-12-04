@@ -133,6 +133,7 @@ class KitafinoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         weeks = page["weeks"] or old.get("weeks", [])
         current_kw = page["current_kw_ts"]
         next_week_fetched = old.get("next_week_fetched_at")
+        next_week_attempted = old.get("next_week_attempted_at") or next_week_fetched
         next_week_ts = old.get("next_week_kw_ts")
 
         # Folgewoche nur alle paar Stunden abrufen (Account schonen)
@@ -140,14 +141,16 @@ class KitafinoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if upcoming:
             target = upcoming[0]
             hours = self.config_entry.options.get(CONF_NEXT_WEEK_HOURS, DEFAULT_NEXT_WEEK_HOURS)
-            last = dt_util.parse_datetime(next_week_fetched) if next_week_fetched else None
+            # Auch nach einem Fehlversuch erst wieder nach dem Intervall (keine Login-Serie)
+            last = dt_util.parse_datetime(next_week_attempted) if next_week_attempted else None
             due = (
                 self.force_next_week
                 or last is None
-                or target != next_week_ts
+                or (target != next_week_ts and next_week_fetched is not None)
                 or now - last >= timedelta(hours=hours)
             )
             if due:
+                next_week_attempted = now.isoformat()
                 try:
                     nxt = parse_order_page(await self.client.async_fetch_order_page(target))
                     days = merge_days(days, nxt["days"], keep_from)
@@ -157,7 +160,7 @@ class KitafinoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 except KitafinoAuthError:
                     raise
                 except (KitafinoError, KitafinoParseError) as err:
-                    # Aktuelle Woche ist da – Folgewoche beim nächsten Abruf erneut versuchen
+                    # Aktuelle Woche ist da – Folgewoche nach dem Intervall erneut versuchen
                     self.next_week_error = str(err)
                     _LOGGER.warning("Folgewoche konnte nicht gelesen werden: %s", err)
         self.force_next_week = False
@@ -172,6 +175,7 @@ class KitafinoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "current_kw_ts": current_kw,
             "next_week_kw_ts": next_week_ts,
             "next_week_fetched_at": next_week_fetched,
+            "next_week_attempted_at": next_week_attempted,
             "fetched_at": now.isoformat(),
             "days": days,
         }
