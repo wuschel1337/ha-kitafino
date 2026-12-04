@@ -148,6 +148,7 @@ def _status_attr(c, data, now):
         "folgewoche_fehler": c.next_week_error,
         "verfuegbare_wochen": [w["label"] for w in data.get("weeks", [])],
         "portal_host": c.client.portal_host,
+        "cookies": c.client.cookie_info,
         "logins_seit_start": c.client.login_count,
         "anfragen_seit_start": c.client.request_count,
     }
@@ -220,7 +221,7 @@ async def async_setup_entry(
 class KitafinoSensor(KitafinoEntity, SensorEntity):
     entity_description: KitafinoSensorDescription
     # Listen nicht in die Recorder-Datenbank schreiben
-    _unrecorded_attributes = frozenset({"menues", "tage", "verfuegbare_wochen"})
+    _unrecorded_attributes = frozenset({"menues", "tage", "verfuegbare_wochen", "cookies"})
 
     def __init__(self, coordinator: KitafinoCoordinator, description: KitafinoSensorDescription) -> None:
         super().__init__(coordinator, description.key)
