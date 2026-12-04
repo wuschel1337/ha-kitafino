@@ -36,6 +36,10 @@ class KitafinoCaptchaError(KitafinoAuthError):
     """Kitafino verlangt ein Captcha – wird bewusst nicht umgangen."""
 
 
+class KitafinoSessionError(KitafinoError):
+    """Login klappt, aber die Sitzung wird nicht gehalten (kein Passwortproblem)."""
+
+
 class KitafinoClient:
     """Eine Kitafino-Session (ein Login = ein Kind).
 
@@ -48,7 +52,10 @@ class KitafinoClient:
         self._session = session
         self._username = username
         self._password = password
-        self._app_url = DEFAULT_APP_URL
+        # Adresse der Bestellseite: wird aus der Seite übernommen, die Kitafino
+        # nach dem Login tatsächlich liefert (Host nicht fest annehmen).
+        self._page_url = DEFAULT_APP_URL
+        self.portal_host: str | None = None
         self._lock = asyncio.Lock()
         self._landing_html: str | None = None
         self.login_count = 0
@@ -78,13 +85,16 @@ class KitafinoClient:
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
             raise KitafinoConnectionError(f"Kitafino nicht erreichbar: {err}") from err
 
-    def _remember_app_url(self, final_url: str) -> None:
-        parsed = urlparse(final_url)
-        host = parsed.hostname or ""
-        if host.endswith("kitafino.de") and not host.startswith("auth.") and parsed.path.endswith(
-            "index.php"
-        ):
-            self._app_url = f"{parsed.scheme}://{host}{parsed.path}"
+    def _remember_page(self, html: str, final_url: str) -> None:
+        """Adresse merken, unter der die Bestellseite wirklich ausgeliefert wurde."""
+        host = urlparse(final_url).hostname or ""
+        if host.endswith("kitafino.de") and ("order_table" in html or 'id="joy2"' in html):
+            self._page_url = final_url
+            self.portal_host = host
+
+    def _order_url(self, kw_ts: int | None) -> str:
+        url = urljoin(self._page_url, "index.php?action=bestellen")
+        return url + (f"&kw_ts={kw_ts}" if kw_ts is not None else "")
 
     async def _login(self) -> str:
         """Anmelden. Liefert das HTML der Seite nach dem Login."""
@@ -122,7 +132,8 @@ class KitafinoClient:
             raise KitafinoAuthError(
                 "Kitafino hat die Anmeldung abgelehnt" + (f" ({hint})" if hint else "")
             )
-        self._remember_app_url(final_url)
+        self._remember_page(html, final_url)
+        _LOGGER.debug("Kitafino: angemeldet, Bestellseite auf %s", self.portal_host)
         return html
 
     # ---------------------------------------------------------------- öffentlich
@@ -144,21 +155,22 @@ class KitafinoClient:
                 if "order_table" in html:
                     return html
 
-            url = f"{self._app_url}?action=bestellen"
-            if kw_ts is not None:
-                url += f"&kw_ts={kw_ts}"
-
-            html, final_url = await self._request("GET", url)
+            html, final_url = await self._request("GET", self._order_url(kw_ts))
             if not is_login_page(html):
-                self._remember_app_url(final_url)
+                self._remember_page(html, final_url)
                 return html
 
             _LOGGER.debug("Kitafino-Session abgelaufen, melde neu an")
-            await self._login()
-            url = f"{self._app_url}?action=bestellen" + (
-                f"&kw_ts={kw_ts}" if kw_ts is not None else ""
-            )
-            html, _ = await self._request("GET", url)
+            landing = await self._login()
+            # Die Seite direkt nach dem Login ist bereits die aktuelle Bestellwoche
+            if kw_ts is None and "order_table" in landing:
+                return landing
+
+            html, final_url = await self._request("GET", self._order_url(kw_ts))
             if is_login_page(html):
-                raise KitafinoAuthError("Session nach erneutem Login ungültig")
+                # Zugangsdaten stimmen (Login war erfolgreich) – kein Reauth auslösen
+                raise KitafinoSessionError(
+                    "Login erfolgreich, aber Kitafino hält die Sitzung nicht"
+                )
+            self._remember_page(html, final_url)
             return html
