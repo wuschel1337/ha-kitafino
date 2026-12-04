@@ -4,7 +4,7 @@ Diese Integration bindet das Kitafino-Elternportal (Schul- und Kita-Essen) **nur
 
 > Die Integration bestellt und storniert nie. Sie ruft ausschließlich die Bestellseite ab, so wie ein Browser.
 
-Version: **2026.12.1**
+Versionen und Änderungen: siehe [CHANGELOG](CHANGELOG.md).
 
 ## Funktionen
 
