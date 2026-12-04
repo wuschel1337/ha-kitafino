@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.3
+- Fehlerbehebung: Die Bestellseite wird unter der Adresse abgerufen, die Kitafino nach dem Login tatsächlich liefert, statt unter einer fest angenommenen. Die Seite direkt nach dem Login wird als aktuelle Woche verwendet.
+- Fehlerbehebung: Hält Kitafino die Sitzung nicht, gilt das nicht mehr als falsches Passwort. Es öffnet sich kein Dialog zur erneuten Anmeldung; der Status-Sensor zeigt „Sitzung nicht gehalten“.
+- Kein schneller Setup-Neuversuch mehr: Scheitert der erste Abruf, startet die Integration trotzdem und versucht es erst im normalen Abrufintervall erneut (keine Login-Serie).
+- Status-Sensor: neue Attribute `portal_host` (Adresse der Bestellseite) und `folgewoche_fehler`.
+
 ## 2026.12.2
 - Manifest: Kategorie für die Integrationsübersicht ergänzt (HACS-Prüfung).
 
