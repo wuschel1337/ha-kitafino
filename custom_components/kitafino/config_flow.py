@@ -6,7 +6,6 @@ from collections.abc import Mapping
 import logging
 from typing import Any
 
-import aiohttp
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
@@ -15,7 +14,13 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
-from .api import KitafinoAuthError, KitafinoCaptchaError, KitafinoClient, KitafinoConnectionError
+from .api import (
+    KitafinoAuthError,
+    KitafinoCaptchaError,
+    KitafinoClient,
+    KitafinoConnectionError,
+    new_cookie_jar,
+)
 from .const import (
     CONF_DEADLINE_HOURS,
     CONF_LOW_BALANCE,
@@ -43,7 +48,7 @@ USER_SELECTOR = selector.TextSelector(
 
 async def _validate(hass, username: str, password: str) -> dict[str, Any]:
     """Genau ein Login. Liefert Kontodaten (Name, Kundennummer)."""
-    session = async_create_clientsession(hass, cookie_jar=aiohttp.CookieJar())
+    session = async_create_clientsession(hass, cookie_jar=new_cookie_jar())
     client = KitafinoClient(session, username, password)
     html = await client.async_validate()
     if "order_table" not in html and "joy2" not in html:
