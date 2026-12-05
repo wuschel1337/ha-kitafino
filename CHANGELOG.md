@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.9
+- Sicherheit: Zugangsdaten werden nur noch per HTTPS an `kitafino.de` und dessen Subdomains gesendet. Zeigt das Login-Formular auf eine andere Adresse, wird der bekannte Login-Endpunkt genutzt. Weiterleitungen beim Login werden einzeln geprüft; eine Weiterleitung nach außen bricht ab, ohne die Daten zu senden.
+- Sicherheit: Die Adresse der Bestellseite wird nur übernommen, wenn sie wirklich zu Kitafino gehört (vorher reichte z. B. auch `fakekitafino.de`).
+- Fehlerbehebung: Kein falsches „ok“ mehr, wenn Kitafino das Layout ändert. Sind Speiseplan-Tabellen da, aber nicht lesbar, oder fehlen Tage und Wochennavigation, meldet der Status-Sensor `parse_error`. Eine Woche ohne Angebot (Ferien) mit Wochennavigation bleibt in Ordnung.
+- Fehlerbehebung: Ungültige Datumsangaben (z. B. 31.02.) brechen den Abruf nicht mehr ab; Frist bzw. Tag werden übersprungen und im Log vermerkt.
+- Fehlerbehebung: Unerwartete Fehler beim Abruf setzen den Status-Sensor auf `parse_error` (mit Fehlertext), statt den alten Status stehen zu lassen. Ein Fehler bei der Folgewoche beeinträchtigt die aktuelle Woche nicht.
+- Einrichtung: Es wird nur noch eingerichtet, wenn Name oder Kundennummer erkannt werden. Sonst erscheint eine verständliche Fehlermeldung. Essenstage sind dafür nicht nötig (Einrichtung in den Ferien möglich).
+
+## 2026.12.8
+- Icon für die Integrationsübersicht (`brand/`).
+
 ## 2026.12.7
 - „Essen heute“ zeigt am Wochenende „Wochenende“ statt „Keine Daten“.
 - „Bestellfrist läuft ab“: Attribut `tage` enthält je Tag die angebotenen Gerichte (`menues`), z. B. für Benachrichtigungen.
