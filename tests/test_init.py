@@ -111,7 +111,15 @@ async def test_setup_and_entities(
     coordinator.async_update_listeners()
     await hass.async_block_till_done()
     assert s("binary_sensor.kitafino_kind_bestellfrist_lauft_ab").state == "on"
+    soon = s("binary_sensor.kitafino_kind_bestellfrist_lauft_ab").attributes["tage"]
+    assert soon[0]["menues"] == ["Hähnchen-Nuggets mit Pommes"]
     assert s("sensor.kitafino_kind_essen_heute").state == "Studientag – kein Essensangebot"
+
+    # Samstag: kein Essenstag statt "Keine Daten"
+    freezer.move_to("2026-12-12 12:00:00+01:00")
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+    assert s("sensor.kitafino_kind_essen_heute").state == "Wochenende"
 
 
 async def test_restart_uses_cache_and_survives_outage(
