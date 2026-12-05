@@ -19,6 +19,7 @@ from .api import (
     KitafinoCaptchaError,
     KitafinoClient,
     KitafinoConnectionError,
+    KitafinoUnsafeTargetError,
     new_cookie_jar,
 )
 from .const import (
@@ -34,7 +35,7 @@ from .const import (
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
-from .parser import KitafinoParseError, parse_order_page
+from .parser import KitafinoParseError, parse_account_page
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,16 +48,17 @@ USER_SELECTOR = selector.TextSelector(
 
 
 async def _validate(hass, username: str, password: str) -> dict[str, Any]:
-    """Genau ein Login. Liefert Kontodaten (Name, Kundennummer)."""
+    """Genau ein Login. Liefert Kontodaten (Name, Kundennummer).
+
+    Ein Login allein reicht nicht: Werden keine Kontodaten erkannt, wird
+    nichts eingerichtet (KitafinoParseError).
+    """
     session = async_create_clientsession(hass, cookie_jar=new_cookie_jar())
     client = KitafinoClient(session, username, password)
     html = await client.async_validate()
     if "order_table" not in html and "joy2" not in html:
         html = await client.async_fetch_order_page()
-    try:
-        return parse_order_page(html)["account"]
-    except KitafinoParseError:
-        return {}
+    return parse_account_page(html)
 
 
 class KitafinoConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -75,6 +77,10 @@ class KitafinoConfigFlow(ConfigFlow, domain=DOMAIN):
             errors["base"] = "invalid_auth"
         except KitafinoConnectionError:
             errors["base"] = "cannot_connect"
+        except KitafinoUnsafeTargetError:
+            errors["base"] = "unsafe_target"
+        except KitafinoParseError:
+            errors["base"] = "invalid_response"
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Unerwarteter Fehler bei der Kitafino-Anmeldung")
             errors["base"] = "unknown"

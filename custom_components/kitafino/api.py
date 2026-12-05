@@ -40,6 +40,26 @@ class KitafinoSessionError(KitafinoError):
     """Login klappt, aber die Sitzung wird nicht gehalten (kein Passwortproblem)."""
 
 
+class KitafinoUnsafeTargetError(KitafinoError):
+    """Zugangsdaten sollten an eine Adresse außerhalb von Kitafino gehen – abgebrochen."""
+
+
+_REDIRECTS = (301, 302, 303, 307, 308)
+_MAX_REDIRECTS = 5
+
+
+def is_kitafino_host(host: str | None) -> bool:
+    """True nur für kitafino.de selbst und echte Subdomains (nicht fakekitafino.de)."""
+    host = (host or "").lower().rstrip(".")
+    return host == "kitafino.de" or host.endswith(".kitafino.de")
+
+
+def is_safe_url(url: str) -> bool:
+    """HTTPS und ein Kitafino-Host – nur dorthin dürfen Zugangsdaten gehen."""
+    parsed = urlparse(url)
+    return parsed.scheme == "https" and is_kitafino_host(parsed.hostname)
+
+
 def new_cookie_jar() -> aiohttp.CookieJar:
     """Cookie-Jar wie ein Browser: Werte unverändert zurücksenden.
 
@@ -73,6 +93,13 @@ class KitafinoClient:
     # ------------------------------------------------------------------ intern
 
     async def _request(self, method: str, url: str, **kwargs) -> tuple[str, str]:
+        _status, text, final_url, _location = await self._send(method, url, **kwargs)
+        return text, final_url
+
+    async def _send(
+        self, method: str, url: str, *, allow_redirects: bool = True, **kwargs
+    ) -> tuple[int, str, str, str | None]:
+        """Anfrage senden. Liefert Status, Text, End-Adresse und ggf. Weiterleitungsziel."""
         headers = {
             "User-Agent": USER_AGENT,
             "Accept-Language": "de-DE,de;q=0.9",
@@ -91,12 +118,16 @@ class KitafinoClient:
                 url,
                 headers=headers,
                 timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT),
+                allow_redirects=allow_redirects,
                 **kwargs,
             ) as resp:
                 text = await resp.text(errors="replace")
                 if resp.status >= 400:
                     raise KitafinoConnectionError(f"HTTP {resp.status} bei {urlparse(url).path}")
-                return text, str(resp.url)
+                location = None
+                if not allow_redirects and resp.status in _REDIRECTS:
+                    location = resp.headers.get("Location")
+                return resp.status, text, str(resp.url), location
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
             raise KitafinoConnectionError(f"Kitafino nicht erreichbar: {err}") from err
 
@@ -121,7 +152,7 @@ class KitafinoClient:
     def _remember_page(self, html: str, final_url: str) -> None:
         """Adresse merken, unter der die Bestellseite wirklich ausgeliefert wurde."""
         host = urlparse(final_url).hostname or ""
-        if host.endswith("kitafino.de") and ("order_table" in html or 'id="joy2"' in html):
+        if is_safe_url(final_url) and ("order_table" in html or 'id="joy2"' in html):
             self._page_url = final_url
             self.portal_host = host
 
@@ -147,17 +178,25 @@ class KitafinoClient:
                 fields = form["fields"]
                 user_field, pass_field = form["user_field"], form["pass_field"]
                 if form["action"]:
-                    post_url = urljoin(page_url, form["action"])
-                referer = page_url
+                    candidate = urljoin(page_url, form["action"])
+                    if is_safe_url(candidate):
+                        post_url = candidate
+                    else:
+                        # Formular zeigt nach außerhalb: fest hinterlegten Endpunkt nehmen
+                        _LOGGER.warning(
+                            "Kitafino-Login-Formular zeigt auf fremde Adresse (%s) – "
+                            "nutze den bekannten Login-Endpunkt",
+                            urlparse(candidate).hostname,
+                        )
+                if is_safe_url(page_url):
+                    referer = page_url
         except KitafinoConnectionError:
             _LOGGER.debug("Login-Seite nicht lesbar, nutze direkten Login-Endpunkt")
 
         fields[user_field] = self._username
         fields[pass_field] = self._password
 
-        html, final_url = await self._request(
-            "POST", post_url, data=fields, headers={"Referer": referer}
-        )
+        html, final_url = await self._post_credentials(post_url, fields, referer)
         if is_login_page(html):
             if has_captcha(html):
                 raise KitafinoCaptchaError("Kitafino verlangt ein Captcha")
@@ -168,6 +207,36 @@ class KitafinoClient:
         self._remember_page(html, final_url)
         _LOGGER.debug("Kitafino: angemeldet, Bestellseite auf %s", self.portal_host)
         return html
+
+    async def _post_credentials(
+        self, url: str, fields: dict[str, str], referer: str
+    ) -> tuple[str, str]:
+        """Login-POST mit selbst verfolgten Weiterleitungen.
+
+        Zugangsdaten gehen nur per HTTPS an Kitafino-Hosts. Jede Weiterleitung
+        wird vor dem Folgen geprüft – auch eine, die ohne Formulardaten weitergeht.
+        """
+        method: str = "POST"
+        data: dict[str, str] | None = fields
+        for _ in range(_MAX_REDIRECTS + 1):
+            if not is_safe_url(url):
+                raise KitafinoUnsafeTargetError(
+                    f"Login-Ziel {urlparse(url).hostname or url} ist keine Kitafino-Adresse "
+                    "– Zugangsdaten wurden nicht gesendet"
+                )
+            kwargs: dict = {"headers": {"Referer": referer}}
+            if data is not None:
+                kwargs["data"] = data
+            status, text, final_url, location = await self._send(
+                method, url, allow_redirects=False, **kwargs
+            )
+            if status not in _REDIRECTS or not location:
+                return text, final_url
+            referer, url = url, urljoin(url, location)
+            if status in (301, 302, 303):
+                # Wie ein Browser: danach als GET ohne Formulardaten weiter
+                method, data = "GET", None
+        raise KitafinoConnectionError("Zu viele Weiterleitungen beim Kitafino-Login")
 
     # ---------------------------------------------------------------- öffentlich
 
