@@ -240,3 +240,70 @@ async def test_next_week_failure_keeps_current_week(
     assert coordinator.client.login_count == before + 1
     assert hass.states.get("sensor.kitafino_kind_essen_heute").state == "Nicht bestellt"
     assert not [f for f in hass.config_entries.flow.async_progress() if f["context"]["source"] == "reauth"]
+
+
+async def test_config_flow_rejects_unreadable_page(hass: HomeAssistant) -> None:
+    """Login klappt, aber keine Kontodaten erkennbar: kein Eintrag, verständlicher Fehler."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    odd = "<html><body><p>Wartungsarbeiten</p></body></html>"
+    with aioresponses() as m:
+        m.get(LOGIN_PAGE_URL, body=load("login.html"))
+        m.post(DO_LOGIN_URL, body=odd)
+        m.get(CURRENT, body=odd)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_USERNAME: "user", CONF_PASSWORD: "secret"}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_response"}
+    assert not hass.config_entries.async_entries(DOMAIN)
+
+
+async def _setup_ok(hass, entry, freezer):
+    freezer.move_to(NOW)
+    entry.add_to_hass(hass)
+    with aioresponses() as m:
+        mock_login(m)
+        m.get(CURRENT, body=load("login.html"))
+        m.get(CURRENT, body=load("week.html"))
+        m.get(NEXT, body=load("week_next.html"))
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert hass.states.get("sensor.kitafino_kind_status").state == "ok"
+    return entry.runtime_data
+
+
+async def test_layout_change_is_parse_error_not_ok(
+    hass: HomeAssistant, entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Guthaben lesbar, Speiseplan nicht: Status parse_error, alte Werte bleiben."""
+    coordinator = await _setup_ok(hass, entry, freezer)
+    changed = (
+        '<html><body><ul><li id="joy2"><a>Muster, Kind</a></li>'
+        '<li id="joy3"><a title="Ihr aktuelles Guthaben">5,00</a></li></ul></body></html>'
+    )
+    with aioresponses() as m:
+        m.get(re.compile(r".*action=bestellen.*"), body=changed, repeat=True)
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+    assert hass.states.get("sensor.kitafino_kind_status").state == "parse_error"
+    assert hass.states.get("sensor.kitafino_kind_guthaben").state == "8.4"
+
+
+async def test_unexpected_error_sets_status(
+    hass: HomeAssistant, entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Ein unerwarteter Fehler darf den alten Status „ok“ nicht stehen lassen."""
+    coordinator = await _setup_ok(hass, entry, freezer)
+    with aioresponses() as m, patch(
+        "custom_components.kitafino.coordinator.parse_order_page",
+        side_effect=ValueError("kaputt"),
+    ):
+        m.get(re.compile(r".*action=bestellen.*"), body=load("week.html"), repeat=True)
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+    status = hass.states.get("sensor.kitafino_kind_status")
+    assert status.state == "parse_error"
+    assert "ValueError" in status.attributes["letzter_fehler"]
+    assert hass.states.get("sensor.kitafino_kind_guthaben").state == "8.4"
