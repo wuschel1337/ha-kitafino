@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.6
+- Fehlerbehebung (korrigiert 2026.12.5): Bei gleichnamigen Cookies wird – wie im Browser – das domainweite Sitzungs-Cookie (`kitafino.de`) gesendet, nicht das zusätzliche Host-Cookie. 2026.12.5 hatte keine Wirkung, weil aiohttp ohnehin schon das Host-Cookie sendete.
+
 ## 2026.12.5
 - Fehlerbehebung: Kitafino setzt das Sitzungs-Cookie `PHPSESSID` mehrfach (Login-Host, ganze Domain, Bestell-Host). Pro Anfrage wird jetzt das Cookie des angefragten Hosts gesendet. Vermutlich ging bisher die Sitzung des Login-Servers mit, sodass die Bestellseite jedes Mal einen neuen Login verlangte.
 
