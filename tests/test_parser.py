@@ -112,8 +112,8 @@ async def test_cookie_jar_sends_values_unquoted():
     assert ours.filter_cookies(url)["token"].coded_value == "a/b+c=="
 
 
-async def test_host_cookie_wins_over_domain_cookie():
-    """Gleichnamige PHPSESSID für Domain und Host: der Host-Cookie wird gesendet."""
+async def test_domain_cookie_wins_like_browser():
+    """Gleichnamige PHPSESSID für Domain und Host: wie im Browser zählt die domainweite."""
     from http.cookies import SimpleCookie
     from unittest.mock import MagicMock
 
@@ -153,4 +153,4 @@ async def test_host_cookie_wins_over_domain_cookie():
     session.request = _request
     client = KitafinoClient(session, "u", "p")
     await client._request("GET", "https://user.kitafino.de/sys_k2/index.php?action=bestellen")
-    assert sent == {"PHPSESSID": "bestellung"}
+    assert sent == {"PHPSESSID": "login"}
