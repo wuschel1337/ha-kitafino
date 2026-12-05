@@ -62,7 +62,7 @@ def _day_attrs(day: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def _meal_today(c, data, now):
-    return model.meal_label(model.day_for(data, now.date()))
+    return model.meal_label(model.day_for(data, now.date()), now.date())
 
 
 def _meal_today_attr(c, data, now):
