@@ -88,7 +88,11 @@ def _deadline_soon_attr(c, data, now):
     return {
         "vorlauf_stunden": _hours(c),
         "tage": [
-            {"datum": d["date"], "bestellfrist": d.get("order_deadline")}
+            {
+                "datum": d["date"],
+                "bestellfrist": d.get("order_deadline"),
+                "menues": [m.get("name") for m in d.get("meals", [])],
+            }
             for d in model.deadline_soon(data, now, _hours(c))
         ],
     }
