@@ -119,9 +119,11 @@ def week_days(data, today: date) -> list[dict[str, Any]]:
     return result
 
 
-def meal_label(day: dict[str, Any] | None) -> str:
+def meal_label(day: dict[str, Any] | None, on: date | None = None) -> str:
     """Zustandstext für Essens-Sensoren."""
     if day is None:
+        if on is not None and on.weekday() >= 5:
+            return "Wochenende"
         return "Keine Daten"
     if (meal := ordered_meal(day)) is not None:
         return meal["name"][:255]
