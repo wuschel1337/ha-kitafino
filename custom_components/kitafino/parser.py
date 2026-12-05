@@ -7,13 +7,16 @@ Alle Ergebnisse sind JSON-fähige dicts (werden im HA-Store zwischengespeichert)
 from __future__ import annotations
 
 import copy
+from datetime import date, datetime
+import logging
 import re
-from datetime import datetime
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup, NavigableString, Tag
+
+_LOGGER = logging.getLogger(__name__)
 
 BERLIN = ZoneInfo("Europe/Berlin")
 
@@ -217,7 +220,11 @@ def _deadline(text: str) -> str | None:
     if not match:
         return None
     d, m, y, hh, mm = (int(x) for x in match.groups())
-    return datetime(y, m, d, hh, mm, tzinfo=BERLIN).isoformat()
+    try:
+        return datetime(y, m, d, hh, mm, tzinfo=BERLIN).isoformat()
+    except ValueError:
+        _LOGGER.warning("Kitafino: ungültige Frist ignoriert: %s", match.group())
+        return None
 
 
 def _own_text(tag: Tag) -> str:
@@ -286,7 +293,11 @@ def parse_days(soup: BeautifulSoup) -> list[dict[str, Any]]:
         if not match:
             continue
         d, m, y = match.groups()
-        date = f"{y}-{m}-{d}"
+        try:
+            day_date = date(int(y), int(m), int(d)).isoformat()
+        except ValueError:
+            _LOGGER.warning("Kitafino: Tag mit ungültigem Datum übersprungen: %s", head)
+            continue
 
         order_deadline = cancel_deadline = None
         for el in table.select(".fristen_info"):
@@ -310,7 +321,7 @@ def parse_days(soup: BeautifulSoup) -> list[dict[str, Any]]:
         info_classes = (info.get("class") or []) if info else []
         days.append(
             {
-                "date": date,
+                "date": day_date,
                 "label": head,
                 "order_deadline": order_deadline,
                 "cancel_deadline": cancel_deadline,
@@ -325,6 +336,19 @@ def parse_days(soup: BeautifulSoup) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------- Gesamt
 
 
+def parse_account_page(html: str) -> dict[str, Any]:
+    """Kontodaten einer Seite nach dem Login – für die Einrichtung.
+
+    Verlangt Name oder Kundennummer; Essenstage sind nicht nötig (Ferien).
+    """
+    if is_login_page(html):
+        raise KitafinoParseError("Login-Seite statt Kontoseite erhalten")
+    account = parse_account(soup_of(html))
+    if not account["name"] and not account["customer_id"]:
+        raise KitafinoParseError("Kontodaten (Name/Kundennummer) nicht erkannt")
+    return account
+
+
 def parse_order_page(html: str) -> dict[str, Any]:
     """Komplette Bestellseite auswerten."""
     if is_login_page(html):
@@ -333,8 +357,19 @@ def parse_order_page(html: str) -> dict[str, Any]:
     account = parse_account(soup)
     weeks, current = parse_weeks(soup)
     days = parse_days(soup)
-    if not days and account["balance"] is None and account["name"] is None:
+    tables = len(soup.select(".order_table"))
+    if tables and not days:
+        # Tabellen sind da, aber kein Tag lesbar: Layout hat sich geändert
         raise KitafinoParseError(
-            "Weder Tage noch Kontodaten gefunden – Kitafino-Layout geändert?"
+            f"{tables} Speiseplan-Tabellen gefunden, aber kein Tag lesbar – Kitafino-Layout geändert?"
+        )
+    if not days and not weeks and current is None:
+        # Eine echte Woche ohne Angebot hat trotzdem die Wochennavigation
+        raise KitafinoParseError(
+            "Weder Essenstage noch Wochennavigation gefunden – Kitafino-Layout geändert?"
+        )
+    if len(days) < tables:
+        _LOGGER.warning(
+            "Kitafino: nur %s von %s Speiseplan-Tabellen lesbar", len(days), tables
         )
     return {"account": account, "weeks": weeks, "current_kw_ts": current, "days": days}

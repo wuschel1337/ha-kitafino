@@ -66,8 +66,9 @@ Für Trigger auf Binärsensoren `from: "off"` und `to: "on"` angeben. Dann löst
 - Login: `auth.kitafino.de/sys_k2/index.php?action=do_login` (Formular inklusive versteckter Felder)
 - Daten: `user.kitafino.de/sys_k2/index.php?action=bestellen[&kw_ts=…]` (HTML, wird mit BeautifulSoup ausgelesen)
 - Eigener Cookie-Jar pro Eintrag; Passwort und Cookies landen nie im Log oder in der Diagnose.
+- Zugangsdaten gehen nur per HTTPS an `kitafino.de` und dessen Subdomains. Weiterleitungen beim Login werden einzeln geprüft; zeigt eine nach außen, wird abgebrochen.
 
-Kitafino bietet keine offizielle API. Ändert Kitafino das Seitenlayout, zeigt der Status-Sensor `parse_error`. Die zuletzt bekannten Werte bleiben dann erhalten.
+Kitafino bietet keine offizielle API. Ändert Kitafino das Seitenlayout, zeigt der Status-Sensor `parse_error`. Die zuletzt bekannten Werte bleiben dann erhalten. Eine Woche ohne Essensangebot (z. B. Ferien) gilt nicht als Fehler, solange die Wochennavigation vorhanden ist.
 
 ## Entwicklung
 

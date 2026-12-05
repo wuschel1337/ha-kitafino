@@ -108,6 +108,12 @@ class KitafinoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except (KitafinoParseError, KitafinoError) as err:
             self._fail(STATUS_PARSE, str(err))
             raise UpdateFailed(str(err)) from err
+        except Exception as err:  # noqa: BLE001
+            # Unerwartetes (z. B. ungewöhnliche Seitenstruktur): Status ehrlich setzen,
+            # statt den letzten Status (evtl. „ok“) stehen zu lassen
+            _LOGGER.exception("Unerwarteter Fehler beim Kitafino-Abruf")
+            self._fail(STATUS_PARSE, f"Unerwarteter Fehler: {type(err).__name__}: {err}")
+            raise UpdateFailed(str(err)) from err
 
         self.status = STATUS_OK
         self.last_error = None
@@ -159,7 +165,8 @@ class KitafinoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.next_week_error = None
                 except KitafinoAuthError:
                     raise
-                except (KitafinoError, KitafinoParseError) as err:
+                except Exception as err:  # noqa: BLE001
+                    # auch Unerwartetes: die aktuelle Woche soll davon nicht kaputtgehen
                     # Aktuelle Woche ist da – Folgewoche nach dem Intervall erneut versuchen
                     self.next_week_error = str(err)
                     _LOGGER.warning("Folgewoche konnte nicht gelesen werden: %s", err)

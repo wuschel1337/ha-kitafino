@@ -28,6 +28,8 @@
       "invalid_auth": "Invalid username or password.",
       "cannot_connect": "Cannot reach Kitafino.",
       "captcha": "Kitafino requires a captcha. Please log in once in a browser and try again later.",
+      "invalid_response": "Login worked, but Kitafino returned an unexpected page (account data not recognised). Nothing was set up.",
+      "unsafe_target": "Kitafino tried to send the login to an address outside kitafino.de. Credentials were not sent.",
       "unknown": "Unexpected error, see log."
     },
     "abort": {

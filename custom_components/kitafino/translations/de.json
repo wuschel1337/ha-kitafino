@@ -28,6 +28,8 @@
       "invalid_auth": "Benutzername oder Passwort falsch.",
       "cannot_connect": "Kitafino ist nicht erreichbar.",
       "captcha": "Kitafino verlangt ein Captcha. Bitte einmal im Browser anmelden und später erneut versuchen.",
+      "invalid_response": "Anmeldung klappt, aber Kitafino liefert eine unerwartete Seite (Kontodaten nicht erkannt). Es wurde nichts eingerichtet.",
+      "unsafe_target": "Kitafino wollte die Anmeldung an eine Adresse außerhalb von kitafino.de schicken. Die Zugangsdaten wurden nicht gesendet.",
       "unknown": "Unerwarteter Fehler, siehe Log."
     },
     "abort": {
