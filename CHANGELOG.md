@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.7
+- „Essen heute“ zeigt am Wochenende „Wochenende“ statt „Keine Daten“.
+- „Bestellfrist läuft ab“: Attribut `tage` enthält je Tag die angebotenen Gerichte (`menues`), z. B. für Benachrichtigungen.
+
 ## 2026.12.6
 - Fehlerbehebung (korrigiert 2026.12.5): Bei gleichnamigen Cookies wird – wie im Browser – das domainweite Sitzungs-Cookie (`kitafino.de`) gesendet, nicht das zusätzliche Host-Cookie. 2026.12.5 hatte keine Wirkung, weil aiohttp ohnehin schon das Host-Cookie sendete.
 
