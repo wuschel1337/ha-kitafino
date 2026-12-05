@@ -78,12 +78,11 @@ class KitafinoClient:
             "Accept-Language": "de-DE,de;q=0.9",
             **kwargs.pop("headers", {}),
         }
-        # Kitafino setzt PHPSESSID mehrfach (Login-Host, ganze Domain, Bestell-Host).
-        # aiohttp sendet pro Name nur einen Wert – den Cookie des angefragten Hosts
-        # ausdrücklich vorziehen, sonst geht die falsche Sitzung mit.
-        host = urlparse(url).hostname
-        own = {c.key: c.value for c in self._session.cookie_jar if c["domain"] == host}
-        if own:
+        # Kitafino setzt PHPSESSID mehrfach: die angemeldete Sitzung domainweit
+        # (kitafino.de) und zusätzlich je Host eine eigene. Ein Browser sendet beide,
+        # die ältere domainweite zuerst, und PHP nimmt die erste. aiohttp sendet pro
+        # Name nur einen Wert (den spezifischsten) – daher den domainweiten vorziehen.
+        if own := self._browser_cookies(urlparse(url).hostname or ""):
             kwargs["cookies"] = own
         self.request_count += 1
         try:
@@ -100,6 +99,17 @@ class KitafinoClient:
                 return text, str(resp.url)
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
             raise KitafinoConnectionError(f"Kitafino nicht erreichbar: {err}") from err
+
+    def _browser_cookies(self, host: str) -> dict[str, str]:
+        """Je Cookie-Name den Wert mit der breitesten passenden Domain."""
+        chosen: dict[str, tuple[int, str]] = {}
+        for c in self._session.cookie_jar:
+            domain = (c["domain"] or "").lstrip(".")
+            if not domain or not (host == domain or host.endswith("." + domain)):
+                continue
+            if c.key not in chosen or len(domain) < chosen[c.key][0]:
+                chosen[c.key] = (len(domain), c.value)
+        return {name: value for name, (_, value) in chosen.items()}
 
     @property
     def cookie_info(self) -> list[str]:
