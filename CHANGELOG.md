@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.10
+
+- Eigenes Icon
+
 ## 2026.12.9
 
 Erste öffentliche Version.
